@@ -95,7 +95,17 @@ def upsert_job(con: sqlite3.Connection, job: Dict[str, Any]) -> bool:
     if not job_id or not job.get("title") or not job.get("company"):
         return False
 
+    # Match exact listing URLs across providers, preserving the original ID and history.
+    # Do not merge by title/company alone: distinct vacancies can share both.
+    url = str(job.get("url") or "").strip()
     old = con.execute("SELECT job_id, status FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
+    if old is None and url.startswith(("https://", "http://")):
+        old = con.execute(
+            "SELECT job_id, status FROM jobs WHERE url = ? ORDER BY first_seen, job_id LIMIT 1",
+            (url,),
+        ).fetchone()
+        if old is not None:
+            job_id = old["job_id"]
     if old:
         con.execute("""
             UPDATE jobs SET
