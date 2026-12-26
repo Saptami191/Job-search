@@ -7,7 +7,7 @@ ranking and exporting job listings. Use the stateless Python API in your own
 projects, or the optional local CLI workflow for application preparation and
 tracking in SQLite.
 
-> **Alpha release:** v0.1.0 is available on [PyPI](https://pypi.org/project/job-scout-saptami191/).
+> **Alpha release:** v0.2.0 is available on [PyPI](https://pypi.org/project/job-scout-saptami191/).
 
 > **Human approval gate:** Job Scout never submits applications automatically.
 > Review generated materials and submit applications yourself through the
@@ -16,7 +16,7 @@ tracking in SQLite.
 ## Python API — offline quickstart
 
 The following example needs no network, credentials, database or profile.
-These APIs are new in the upcoming v0.2.0 release.
+These APIs are available in v0.2.0.
 
 ```python
 from job_scout import JobScout, filter_jobs, rank_jobs, export_json
@@ -271,9 +271,9 @@ law. Final application submission is intentionally a human action.
 This project is licensed under Apache-2.0.
 
 
-## Upcoming development version: personalized discovery
+## Personalized discovery
 
-These commands are available on the development branch, not necessarily in the published PyPI release.
+These commands require v0.2.0 or later.
 
 ```bash
 job-scout init --role "Accountant" --country "United Kingdom" --skills "Excel,SQL" --experience 5
@@ -294,7 +294,7 @@ Use a separate workspace for each profile. Initialization refuses to overwrite a
 Source adapters implement JobSource.fetch() and feed the shared CLI ingestion pipeline, which applies screening and keyword scoring before storing listings in SQLite. Source IDs and exact listing URLs deduplicate repeated imports; tracking URL variants may remain. SQLite schema version 1 preserves existing records. Default URL inspection uses bounded HTTP GET requests without automatic redirects or browser navigation; DNS checks are not a complete SSRF defense and this CLI is not designed as a public URL-fetching service.
 
 
-## Python library quickstart (development branch)
+## Python library quickstart
 
 No database or profile is needed for the public discovery API.
 
