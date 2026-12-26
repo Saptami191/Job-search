@@ -2,10 +2,10 @@
 
 [![PyPI](https://img.shields.io/pypi/v/job-scout-saptami191)](https://pypi.org/project/job-scout-saptami191/)
 
-Job Scout is a local, configurable, human-gated job discovery and application
-preparation assistant. It imports jobs from CSV files, filters and ranks them
-against a candidate profile, prepares application drafts, generates reports,
-and tracks application status in SQLite.
+Job Scout is an extensible Python library and CLI for discovering, filtering,
+ranking and exporting job listings. Use the stateless Python API in your own
+projects, or the optional local CLI workflow for application preparation and
+tracking in SQLite.
 
 > **Alpha release:** v0.1.0 is available on [PyPI](https://pypi.org/project/job-scout-saptami191/).
 
@@ -13,7 +13,30 @@ and tracks application status in SQLite.
 > Review generated materials and submit applications yourself through the
 > employer's official portal.
 
-## Workflow
+## Python API — offline quickstart
+
+The following example needs no network, credentials, database or profile.
+These APIs are new in the upcoming v0.2.0 release.
+
+```python
+from job_scout import JobScout, filter_jobs, rank_jobs, export_json
+
+class ExampleSource:
+    def fetch(self):
+        yield {"job_id": "demo:1", "title": "Python Engineer",
+               "company": "Example", "description": "Python and SQL"}
+
+jobs = JobScout().collect([ExampleSource()])
+matches = filter_jobs(jobs, skills=["Python"])
+for job, score in rank_jobs(matches, skills=["Python", "SQL"]):
+    print(job.title, score)
+export_json(matches, "jobs.json")
+```
+
+Exports refuse to overwrite existing files. Scores represent keyword coverage,
+not hiring probability. See the provider examples below for live discovery.
+
+## CLI workflow
 
 ```mermaid
 flowchart TD
@@ -268,7 +291,7 @@ Use a separate workspace for each profile. Initialization refuses to overwrite a
 
 ### Architecture
 
-Source adapters implement JobSource.fetch() and feed the shared CLI ingestion pipeline, which applies screening and keyword scoring before storing listings in SQLite. Source IDs deduplicate repeated imports from the same source; cross-source deduplication is not guaranteed. SQLite schema version 1 preserves existing records. Default URL inspection uses bounded HTTP GET requests without automatic redirects or browser navigation; DNS checks are not a complete SSRF defense and this CLI is not designed as a public URL-fetching service.
+Source adapters implement JobSource.fetch() and feed the shared CLI ingestion pipeline, which applies screening and keyword scoring before storing listings in SQLite. Source IDs and exact listing URLs deduplicate repeated imports; tracking URL variants may remain. SQLite schema version 1 preserves existing records. Default URL inspection uses bounded HTTP GET requests without automatic redirects or browser navigation; DNS checks are not a complete SSRF defense and this CLI is not designed as a public URL-fetching service.
 
 
 ## Python library quickstart (development branch)
