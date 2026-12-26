@@ -23,3 +23,10 @@ jobs:
         run: python -m compileall -q job_scout
       - name: Build distributions
         run: python -m build
+      - name: Verify clean wheel installation
+        run: |
+          python -m venv "$RUNNER_TEMP/job-scout-wheel"
+          "$RUNNER_TEMP/job-scout-wheel/bin/python" -m pip install dist/*.whl
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/job-scout-wheel/bin/python" -c 'from job_scout import JobScout, Job, filter_jobs, rank_jobs, ProviderError; assert JobScout().collect([]) == []; assert filter_jobs([Job("1", "Engineer", "Example")], role="Engineer")'
+          "$RUNNER_TEMP/job-scout-wheel/bin/job-scout" --help
