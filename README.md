@@ -246,3 +246,26 @@ law. Final application submission is intentionally a human action.
 ## License
 
 This project is licensed under Apache-2.0.
+
+
+## Upcoming development version: personalized discovery
+
+These commands are available on the development branch, not necessarily in the published PyPI release.
+
+```bash
+job-scout init --role "Accountant" --country "United Kingdom" --skills "Excel,SQL" --experience 5
+job-scout discover --source greenhouse --board COMPANY_TOKEN --role Accountant
+job-scout report
+```
+
+Replace COMPANY_TOKEN with a public Greenhouse board token. Greenhouse requires no API key. For Adzuna, set ADZUNA_APP_ID and ADZUNA_APP_KEY in your environment and run:
+
+```bash
+job-scout discover --source adzuna --role Accountant --country gb --limit 20
+```
+
+Use a separate workspace for each profile. Initialization refuses to overwrite an existing config.json. Search country is not proof of work authorization; confirm eligibility and application links independently. No application is submitted automatically.
+
+### Architecture
+
+Source adapters implement JobSource.fetch() and feed the shared CLI ingestion pipeline, which applies screening and keyword scoring before storing listings in SQLite. Source IDs deduplicate repeated imports from the same source; cross-source deduplication is not guaranteed. SQLite schema version 1 preserves existing records. Default URL inspection uses bounded HTTP GET requests without automatic redirects or browser navigation; DNS checks are not a complete SSRF defense and this CLI is not designed as a public URL-fetching service.
