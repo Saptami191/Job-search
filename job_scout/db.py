@@ -30,6 +30,10 @@ def connect(db_path: Optional[Path] = None) -> sqlite3.Connection:
 
 def init_schema(con: sqlite3.Connection):
     with con:
+        con.execute("BEGIN IMMEDIATE")
+        version = con.execute("PRAGMA user_version").fetchone()[0]
+        if version > 1:
+            raise RuntimeError("Database schema is newer than this Job Scout version")
         con.execute("""
             CREATE TABLE IF NOT EXISTS jobs (
                 job_id TEXT PRIMARY KEY,
@@ -79,6 +83,7 @@ def init_schema(con: sqlite3.Connection):
         for col_name, col_def in columns_to_add:
             if col_name not in existing_cols:
                 con.execute(f"ALTER TABLE jobs ADD COLUMN {col_name} {col_def}")
+        con.execute("PRAGMA user_version = 1")
 
 def upsert_job(con: sqlite3.Connection, job: Dict[str, Any]) -> bool:
     """
