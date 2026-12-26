@@ -59,7 +59,7 @@ def evaluate_job(job: Dict[str, Any], config: Dict[str, Any]) -> Dict[str, Any]:
 
     # 3. Location and Work Authorization Verification
     candidate_loc = config.get("candidate_location", "India").lower()
-    require_india = config.get("require_india_eligibility", True)
+    require_india = config.get("require_india_eligibility", True) and candidate_loc == "india"
 
     is_remote = any(term in location for term in REMOTE_TERMS) or any(term in eligible_countries for term in REMOTE_TERMS)
     is_india_local = any(hub in location for hub in INDIA_TECH_HUBS) or "india" in eligible_countries
@@ -85,6 +85,12 @@ def evaluate_job(job: Dict[str, Any], config: Dict[str, Any]) -> Dict[str, Any]:
                     "flags": ["incompatible_location"],
                     "uncertainties": []
                 }
+
+    if not require_india:
+        if not location or location in ("unknown", "unspecified"):
+            uncertainties.append("Location unspecified; requires confirmation")
+        elif candidate_loc and candidate_loc not in location and not is_remote:
+            uncertainties.append("Local work authorization and location require confirmation")
 
     # 4. Experience Upper Bound Check (Avoid over-senior roles)
     max_years = config.get("experience_max_years", 2)
@@ -121,7 +127,7 @@ def evaluate_job(job: Dict[str, Any], config: Dict[str, Any]) -> Dict[str, Any]:
         flags.append("non_exact_title_match")
         uncertainties.append(f"Title '{title}' does not directly match target titles list")
 
-    if is_remote and not is_india_local and not any(w in location for w in ["worldwide", "global"]):
+    if is_remote and not (is_india_local if require_india else candidate_loc and candidate_loc in location) and not any(w in location for w in ["worldwide", "global"]):
         uncertainties.append("Remote job location should be checked for country-specific payroll restrictions")
 
     return {

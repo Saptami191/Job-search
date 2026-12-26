@@ -142,6 +142,16 @@ def generate_tailored_resume_md(
     dest.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+
+def escape_latex(value: Any) -> str:
+    replacements = {
+        "\\": r"\textbackslash{}", "{": r"\{", "}": r"\}",
+        "$": r"\$", "&": r"\&", "#": r"\#", "%": r"\%",
+        "_": r"\_", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}",
+    }
+    return "".join(replacements.get(char, char) for char in str(value))
+
+
 def generate_tailored_resume_tex(
     dest: Path,
     profile: Dict[str, Any],
@@ -154,13 +164,16 @@ def generate_tailored_resume_tex(
     phone = _profile_value(profile, "phone", "+00 0000000000")
     location = _profile_value(profile, "location", "Your City, Country")
     skills = ", ".join(matched_skills) or "See candidate profile"
+    name, email, phone, location, job_title, company, skills = map(
+        escape_latex, (name, email, phone, location, job_title, company, skills)
+    )
     tex = rf"""\documentclass{{article}}
 \usepackage[margin=0.7in]{{geometry}}
 \usepackage{{hyperref}}
 \begin{{document}}
 \begin{{center}}
 {{\Large\bfseries {name}}}\\
-{location} \textbar\ {phone} \textbar\ \href{{mailto:{email}}}{{{email}}}\\
+{location} \textbar\ {phone} \textbar\ {email}\\
 \textit{{Target: {job_title} at {company}}}
 \end{{center}}
 \section*{{Summary}}
@@ -170,9 +183,9 @@ before use. Relevant role matches: {skills}.
 """
     for education in profile.get("education", []):
         tex += (
-            rf"\textbf{{{education.get('institution', 'Institution')}}} --- "
-            rf"{education.get('degree', 'Degree')} "
-            rf"({education.get('duration', education.get('graduation_year', ''))})\\"
+            rf"\textbf{{{escape_latex(education.get('institution', 'Institution'))}}} --- "
+            rf"{escape_latex(education.get('degree', 'Degree'))} "
+            rf"({escape_latex(education.get('duration', education.get('graduation_year', '')))})\\"
             "\n"
         )
     tex += r"\end{document}" + "\n"

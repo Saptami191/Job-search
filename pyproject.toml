@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "job-scout-saptami191"
-version = "0.1.0"
-description = "Human-in-the-loop job discovery, matching, and application preparation"
+version = "0.2.0"
+description = "Extensible Python library and CLI for job discovery, filtering, ranking and exports"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
@@ -24,6 +24,11 @@ dependencies = [
   "openpyxl>=3.1.5",
   "python-dotenv>=1.0.0"
 ]
+
+[project.urls]
+Homepage = "https://github.com/Saptami191/Job-search"
+Repository = "https://github.com/Saptami191/Job-search"
+Issues = "https://github.com/Saptami191/Job-search/issues"
 
 [project.optional-dependencies]
 llm = [

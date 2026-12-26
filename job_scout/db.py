@@ -30,6 +30,10 @@ def connect(db_path: Optional[Path] = None) -> sqlite3.Connection:
 
 def init_schema(con: sqlite3.Connection):
     with con:
+        con.execute("BEGIN IMMEDIATE")
+        version = con.execute("PRAGMA user_version").fetchone()[0]
+        if version > 1:
+            raise RuntimeError("Database schema is newer than this Job Scout version")
         con.execute("""
             CREATE TABLE IF NOT EXISTS jobs (
                 job_id TEXT PRIMARY KEY,
@@ -79,6 +83,7 @@ def init_schema(con: sqlite3.Connection):
         for col_name, col_def in columns_to_add:
             if col_name not in existing_cols:
                 con.execute(f"ALTER TABLE jobs ADD COLUMN {col_name} {col_def}")
+        con.execute("PRAGMA user_version = 1")
 
 def upsert_job(con: sqlite3.Connection, job: Dict[str, Any]) -> bool:
     """
@@ -90,7 +95,17 @@ def upsert_job(con: sqlite3.Connection, job: Dict[str, Any]) -> bool:
     if not job_id or not job.get("title") or not job.get("company"):
         return False
 
+    # Match exact listing URLs across providers, preserving the original ID and history.
+    # Do not merge by title/company alone: distinct vacancies can share both.
+    url = str(job.get("url") or "").strip()
     old = con.execute("SELECT job_id, status FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
+    if old is None and url.startswith(("https://", "http://")):
+        old = con.execute(
+            "SELECT job_id, status FROM jobs WHERE url = ? ORDER BY first_seen, job_id LIMIT 1",
+            (url,),
+        ).fetchone()
+        if old is not None:
+            job_id = old["job_id"]
     if old:
         con.execute("""
             UPDATE jobs SET
@@ -162,12 +177,14 @@ def update_ai_screen(con: sqlite3.Connection, job_id: str, ai_score: int, verdic
         """, (ai_score, verdict, json.dumps(analysis, ensure_ascii=False), job_id))
 
 def update_app_prep(con: sqlite3.Connection, job_id: str, prep_dir: str, status: str = "ready_for_review"):
+    if status not in STATUSES:
+        raise ValueError("Invalid application status")
     with con:
         con.execute("""
             UPDATE jobs SET
                 app_prep_status = 'drafted',
                 app_prep_dir = ?,
-                status = ?
+                status = CASE WHEN status IN ('saved', 'screened', 'reviewing', 'ready_for_review') THEN ? ELSE status END
             WHERE job_id = ?
         """, (prep_dir, status, job_id))
 
