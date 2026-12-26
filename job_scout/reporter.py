@@ -9,6 +9,13 @@ from .config import load_config, OUTPUT_DIR
 from .db import connect
 from .guardrails import evaluate_job
 
+def safe_spreadsheet_value(value: Any) -> Any:
+    """Keep untrusted listing text from becoming spreadsheet formulas."""
+    if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
+        return "'" + value
+    return value
+
+
 def generate_reports(
     limit: int = 30,
     include_unknown: bool = False,
@@ -54,7 +61,7 @@ def generate_reports(
     with csv_path.open("w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=csv_columns, extrasaction="ignore")
         writer.writeheader()
-        writer.writerows(shortlist)
+        writer.writerows({k: safe_spreadsheet_value(v) for k, v in row.items()} for row in shortlist)
 
     # 2. Generate Styled Excel Report
     xlsx_path = OUTPUT_DIR / "ranked_jobs.xlsx"
@@ -118,7 +125,7 @@ def write_styled_excel(path: Path, jobs: List[Dict[str, Any]]):
             j.get("source", ""),
             j.get("posted_date", "")
         ]
-        ws.append(row_values)
+        ws.append([safe_spreadsheet_value(value) for value in row_values])
         current_row = ws.max_row
         ws.row_dimensions[current_row].height = 20
 
@@ -133,7 +140,7 @@ def write_styled_excel(path: Path, jobs: List[Dict[str, Any]]):
         # Style link cell
         url = j.get("url", "")
         url_cell = ws.cell(row=current_row, column=10)
-        if url.startswith("http"):
+        if url.startswith(("https://", "http://")):
             url_cell.hyperlink = url
             url_cell.value = "Apply Link"
             url_cell.font = link_font
