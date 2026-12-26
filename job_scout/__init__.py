@@ -6,3 +6,6 @@ from .greenhouse import GreenhouseSource
 from .lever import LeverSource
 
 __all__ = ["Job", "JobScout", "JobSource", "CSVSource", "AlertSource", "AdzunaSource", "GreenhouseSource", "LeverSource"]
+
+from .query import filter_jobs, rank_jobs, export_json, export_csv
+__all__ += ["filter_jobs", "rank_jobs", "export_json", "export_csv"]
