@@ -269,3 +269,23 @@ Use a separate workspace for each profile. Initialization refuses to overwrite a
 ### Architecture
 
 Source adapters implement JobSource.fetch() and feed the shared CLI ingestion pipeline, which applies screening and keyword scoring before storing listings in SQLite. Source IDs deduplicate repeated imports from the same source; cross-source deduplication is not guaranteed. SQLite schema version 1 preserves existing records. Default URL inspection uses bounded HTTP GET requests without automatic redirects or browser navigation; DNS checks are not a complete SSRF defense and this CLI is not designed as a public URL-fetching service.
+
+
+## Python library quickstart (development branch)
+
+No database or profile is needed for the public discovery API.
+
+```python
+from job_scout import JobScout, GreenhouseSource, LeverSource
+
+scout = JobScout()
+jobs = scout.collect([
+    GreenhouseSource("COMPANY_TOKEN", role="Engineer"),
+    LeverSource("COMPANY_TOKEN", role="Engineer"),
+], limit=50)
+records = [job.to_dict() for job in jobs]
+```
+
+Replace each token with the appropriate public company board identifier. The two tokens need not be identical. Greenhouse and Lever require no credentials; Adzuna requires its API credentials and a supported country code. Board searches are not global job searches. Exact URL and source ID duplicates are removed in memory; tracking URL variants may remain. Source failures propagate to the caller. Listings do not establish candidate eligibility.
+
+Custom adapters implement a fetch() method returning iterable dictionaries with job_id, title and company, plus optional metadata. The public API returns immutable Job records and never submits applications.
