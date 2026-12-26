@@ -1,8 +1,7 @@
 """Adzuna search adapter. Credentials are supplied by the user."""
-import json
 import os
 import urllib.parse
-import urllib.request
+from .errors import fetch_json
 from dataclasses import dataclass
 
 
@@ -26,14 +25,7 @@ class AdzunaSource:
         params = urllib.parse.urlencode({"app_id": app_id, "app_key": app_key,
             "what": self.role, "where": self.location, "results_per_page": self.limit})
         url = f"https://api.adzuna.com/v1/api/jobs/{country}/search/1?{params}"
-        try:
-            with urllib.request.urlopen(url, timeout=15) as response:
-                raw = response.read(2_000_001)
-            if len(raw) > 2_000_000:
-                raise ValueError("Response too large")
-            payload = json.loads(raw)
-        except Exception:
-            raise RuntimeError("Adzuna request failed; check credentials and connectivity") from None
+        payload = fetch_json(url, provider="Adzuna", max_bytes=2_000_000)
         for item in payload.get("results", [])[:self.limit]:
             if not item.get("id") or not item.get("title") or not item.get("company", {}).get("display_name"):
                 continue
