@@ -1,10 +1,8 @@
 """Credential-free discovery from public Lever company boards."""
-import json
 import re
-import urllib.request
 from dataclasses import dataclass
 
-from .browser_agent import NoRedirect
+from .errors import fetch_json
 
 
 @dataclass(frozen=True)
@@ -21,13 +19,9 @@ class LeverSource:
             raise ValueError("Invalid region or limit")
         host = "api.eu.lever.co" if self.region == "eu" else "api.lever.co"
         url = f"https://{host}/v0/postings/{self.board}?mode=json"
-        opener = urllib.request.build_opener(NoRedirect())
-        with opener.open(url, timeout=15) as response:
-            raw = response.read(5_000_001)
-        if len(raw) > 5_000_000:
-            raise ValueError("Board response too large")
+        payload = fetch_json(url, provider="Lever", max_bytes=5_000_000)
         count = 0
-        for item in json.loads(raw):
+        for item in payload:
             title = item.get("text") or ""
             if not item.get("id") or not title or self.role.casefold() not in title.casefold():
                 continue
