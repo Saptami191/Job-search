@@ -30,3 +30,17 @@ jobs:
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/job-scout-wheel/bin/python" -c 'from job_scout import JobScout, Job, filter_jobs, rank_jobs, ProviderError; assert JobScout().collect([]) == []; assert filter_jobs([Job("1", "Engineer", "Example")], role="Engineer")'
           "$RUNNER_TEMP/job-scout-wheel/bin/job-scout" --help
+
+  cross-platform:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install ".[dev]"
+      - run: python -m pytest tests/test_public_api.py tests/test_query.py tests/test_provider_errors.py
+      - run: job-scout --help
