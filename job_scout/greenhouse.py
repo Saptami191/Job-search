@@ -1,10 +1,8 @@
-import json
 import re
-import urllib.request
 from dataclasses import dataclass
 from html import unescape
 
-from .browser_agent import NoRedirect
+from .errors import fetch_json
 
 
 @dataclass(frozen=True)
@@ -19,13 +17,9 @@ class GreenhouseSource:
         if not 1 <= self.limit <= 100:
             raise ValueError("Limit must be between 1 and 100")
         url = f"https://boards-api.greenhouse.io/v1/boards/{self.board}/jobs?content=true"
-        opener = urllib.request.build_opener(NoRedirect())
-        with opener.open(url, timeout=15) as response:
-            raw = response.read(5_000_001)
-        if len(raw) > 5_000_000:
-            raise ValueError("Board response too large")
+        payload = fetch_json(url, provider="Greenhouse", max_bytes=5_000_000)
         count = 0
-        for item in json.loads(raw).get("jobs", []):
+        for item in payload.get("jobs", []):
             title = item.get("title") or ""
             if not item.get("id") or not title or self.role.casefold() not in title.casefold():
                 continue
