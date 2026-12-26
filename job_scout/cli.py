@@ -24,7 +24,7 @@ from .db import (
     connect, upsert_job, update_guardrail, update_ai_screen,
     update_app_prep, update_status, STATUSES, DB_PATH
 )
-from .alerts_ingest import parse_csv_listings
+from .sources import CSVSource, JobSource
 from .guardrails import evaluate_job
 from .ai_agent import evaluate_job_match
 from .application_prep import prepare_application_dossier
@@ -72,7 +72,11 @@ def cmd_import(csv_path: str):
     if not path.exists():
         raise FileNotFoundError(f"CSV file not found: {path}")
 
-    rows = parse_csv_listings(path)
+    import_source(CSVSource(path), config)
+
+
+def import_source(source: JobSource, config: Dict[str, Any]):
+    rows = source.fetch()
 
     inserted = updated = guardrail_rejected = 0
     ensure_directories()
