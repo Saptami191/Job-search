@@ -25,6 +25,7 @@ from .db import (
     update_app_prep, update_status, STATUSES, DB_PATH
 )
 from .sources import CSVSource, JobSource
+from .adzuna import AdzunaSource
 from .guardrails import evaluate_job
 from .ai_agent import evaluate_job_match
 from .application_prep import prepare_application_dossier
@@ -286,6 +287,12 @@ def main():
     p_imp = sub.add_parser("import", help="Import jobs from CSV")
     p_imp.add_argument("csv_path", nargs="?", default="jobs.csv")
 
+    p_discover = sub.add_parser("discover", help="Discover jobs using Adzuna")
+    p_discover.add_argument("--role", required=True)
+    p_discover.add_argument("--country", required=True, help="Adzuna country code, e.g. in, gb, us")
+    p_discover.add_argument("--location", default="")
+    p_discover.add_argument("--limit", type=int, default=20)
+
     # guardrail
     sub.add_parser("guardrail", help="Re-run screening guardrails")
 
@@ -328,6 +335,8 @@ def main():
     try:
         if args.command == "import":
             cmd_import(args.csv_path)
+        elif args.command == "discover":
+            import_source(AdzunaSource(args.role, args.country, args.location, args.limit), load_config())
         elif args.command == "guardrail":
             cmd_guardrail()
         elif args.command == "ai-screen":
