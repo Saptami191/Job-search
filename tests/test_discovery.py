@@ -12,7 +12,8 @@ def test_adzuna_normalizes_listing(monkeypatch):
     monkeypatch.setenv("ADZUNA_APP_ID", "test")
     monkeypatch.setenv("ADZUNA_APP_KEY", "test")
     payload = {"results": [{"id": 1, "title": "Accountant", "company": {"display_name": "Example"}}]}
-    with patch("urllib.request.urlopen", return_value=io.BytesIO(json.dumps(payload).encode())):
+    with patch("urllib.request.build_opener") as opener:
+        opener.return_value.open.return_value = io.BytesIO(json.dumps(payload).encode())
         jobs = list(AdzunaSource("Accountant", "gb").fetch())
     assert jobs[0]["job_id"] == "adzuna:gb:1"
     assert jobs[0]["eligible_countries"] == ""
