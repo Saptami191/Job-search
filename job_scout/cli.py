@@ -27,6 +27,7 @@ from .db import (
 from .sources import CSVSource, JobSource
 from .adzuna import AdzunaSource
 from .greenhouse import GreenhouseSource
+from .onboarding import initialize_profile
 from .guardrails import evaluate_job
 from .ai_agent import evaluate_job_match
 from .application_prep import prepare_application_dossier
@@ -284,6 +285,12 @@ def main():
     parser = argparse.ArgumentParser(description="Local AI Job Scout & Application Prep Agent")
     sub = parser.add_subparsers(dest="command", required=True)
 
+    p_init = sub.add_parser("init", help="Create a personalized search configuration")
+    p_init.add_argument("--role", required=True)
+    p_init.add_argument("--country", required=True)
+    p_init.add_argument("--skills", default="")
+    p_init.add_argument("--experience", type=int, default=0)
+
     # import
     p_imp = sub.add_parser("import", help="Import jobs from CSV")
     p_imp.add_argument("csv_path", nargs="?", default="jobs.csv")
@@ -336,7 +343,9 @@ def main():
 
     args = parser.parse_args()
     try:
-        if args.command == "import":
+        if args.command == "init":
+            print(f"Configuration created: {initialize_profile(args.role, args.country, args.skills, args.experience)}")
+        elif args.command == "import":
             cmd_import(args.csv_path)
         elif args.command == "discover":
             if args.source == "greenhouse":
