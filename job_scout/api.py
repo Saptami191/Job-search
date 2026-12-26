@@ -4,6 +4,7 @@ from typing import Iterable, Mapping, Any
 
 from .sources import JobSource
 from .greenhouse import GreenhouseSource
+from .lever import LeverSource
 from .adzuna import AdzunaSource
 
 
@@ -62,8 +63,12 @@ class JobScout:
             if country or location:
                 raise ValueError("Greenhouse search does not support country or location filters")
             adapter = GreenhouseSource(board, role, limit)
+        elif source == "lever":
+            if country or location:
+                raise ValueError("Lever search does not support country or location filters")
+            adapter = LeverSource(board, role, limit)
         elif source == "adzuna":
             adapter = AdzunaSource(role, country, location, limit)
         else:
-            raise ValueError("Unknown source; use greenhouse or adzuna")
+            raise ValueError("Unknown source; use greenhouse, lever or adzuna")
         return self.collect([adapter], limit=limit)
