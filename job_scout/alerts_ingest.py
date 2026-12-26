@@ -4,8 +4,6 @@ import re
 from pathlib import Path
 from typing import List, Dict, Any
 
-from .guardrails import evaluate_job
-from .config import load_config
 
 def parse_csv_listings(file_path: Path) -> List[Dict[str, Any]]:
     if not file_path.exists():
@@ -31,7 +29,6 @@ def parse_pasted_alert_text(text: str, source: str = "Alert") -> List[Dict[str, 
     """
     jobs = []
     blocks = re.split(r"\n\s*\n", text.strip())
-    config = load_config()
 
     for idx, block in enumerate(blocks, 1):
         lines = [l.strip() for l in block.splitlines() if l.strip()]
@@ -40,7 +37,7 @@ def parse_pasted_alert_text(text: str, source: str = "Alert") -> List[Dict[str, 
         
         title = lines[0]
         company = lines[1] if len(lines) > 1 else "Unknown"
-        location = lines[2] if len(lines) > 2 else "Remote India"
+        location = lines[2] if len(lines) > 2 else "Unknown"
         url = ""
         desc = ""
         
@@ -60,7 +57,7 @@ def parse_pasted_alert_text(text: str, source: str = "Alert") -> List[Dict[str, 
             "url": url,
             "source": source,
             "posted_date": "",
-            "eligible_countries": "India",
-            "experience": "0-2 years"
+            "eligible_countries": "",
+            "experience": ""
         })
     return jobs
