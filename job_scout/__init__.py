@@ -9,3 +9,6 @@ __all__ = ["Job", "JobScout", "JobSource", "CSVSource", "AlertSource", "AdzunaSo
 
 from .query import filter_jobs, rank_jobs, export_json, export_csv
 __all__ += ["filter_jobs", "rank_jobs", "export_json", "export_csv"]
+
+from .errors import ProviderError
+__all__ += ["ProviderError"]
