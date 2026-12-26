@@ -162,12 +162,14 @@ def update_ai_screen(con: sqlite3.Connection, job_id: str, ai_score: int, verdic
         """, (ai_score, verdict, json.dumps(analysis, ensure_ascii=False), job_id))
 
 def update_app_prep(con: sqlite3.Connection, job_id: str, prep_dir: str, status: str = "ready_for_review"):
+    if status not in STATUSES:
+        raise ValueError("Invalid application status")
     with con:
         con.execute("""
             UPDATE jobs SET
                 app_prep_status = 'drafted',
                 app_prep_dir = ?,
-                status = ?
+                status = CASE WHEN status IN ('saved', 'screened', 'reviewing', 'ready_for_review') THEN ? ELSE status END
             WHERE job_id = ?
         """, (prep_dir, status, job_id))
 
