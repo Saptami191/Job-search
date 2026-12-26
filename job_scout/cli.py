@@ -24,6 +24,7 @@ from .db import (
     connect, upsert_job, update_guardrail, update_ai_screen,
     update_app_prep, update_status, STATUSES, DB_PATH
 )
+from .alerts_ingest import parse_csv_listings
 from .guardrails import evaluate_job
 from .ai_agent import evaluate_job_match
 from .application_prep import prepare_application_dossier
@@ -71,16 +72,14 @@ def cmd_import(csv_path: str):
     if not path.exists():
         raise FileNotFoundError(f"CSV file not found: {path}")
 
-    with path.open(newline="", encoding="utf-8-sig") as f:
-        reader = csv.DictReader(f)
-        rows = list(reader)
+    rows = parse_csv_listings(path)
 
     inserted = updated = guardrail_rejected = 0
     ensure_directories()
     
     with connect() as con:
         for raw_row in rows:
-            row = {k.strip(): (v or "").strip() for k, v in raw_row.items() if k}
+            row = dict(raw_row)
             job_id = row.get("job_id") or row.get("url")
             if not job_id or not row.get("title") or not row.get("company"):
                 continue
@@ -138,12 +137,12 @@ def cmd_ai_screen(limit: int = 10, job_id: str = None):
         else:
             rows = [dict(r) for r in con.execute("""
                 SELECT * FROM jobs
-                WHERE guardrail_passed = 1 AND (ai_screened = 0 OR ai_score = 0)
+                WHERE guardrail_passed = 1 AND ai_screened = 0
                 ORDER BY score DESC LIMIT ?
             """, (limit,)).fetchall()]
 
     if not rows:
-        print("No jobs pending AI screening. Use --all or import new jobs.")
+        print("No jobs pending AI screening. Use --job-id to rescreen a job or import new jobs.")
         return
 
     print(f"\n Starting AI Screening for {len(rows)} role(s)...")
@@ -194,7 +193,7 @@ def cmd_prep_top(limit: int = 3):
         rows = con.execute("""
             SELECT job_id FROM jobs
             WHERE guardrail_passed = 1 AND app_prep_status = 'none'
-            ORDER BY COALESCE(NULLIF(ai_score, 0), score) DESC
+            ORDER BY CASE WHEN ai_screened = 1 THEN COALESCE(ai_score, 0) ELSE COALESCE(score, 0) END DESC
             LIMIT ?
         """, (limit,)).fetchall()
     
@@ -213,15 +212,15 @@ def cmd_report(limit: int = 30, include_unknown: bool = False):
     # Terminal preview
     with connect() as con:
         rows = [dict(r) for r in con.execute("""
-            SELECT job_id, title, company, location, score, ai_score, ai_verdict, status
+            SELECT job_id, title, company, location, score, ai_score, ai_screened, ai_verdict, status
             FROM jobs
             WHERE guardrail_passed = 1
-            ORDER BY COALESCE(NULLIF(ai_score, 0), score) DESC
+            ORDER BY CASE WHEN ai_screened = 1 THEN COALESCE(ai_score, 0) ELSE COALESCE(score, 0) END DESC
             LIMIT ?
         """, (min(10, limit),)).fetchall()]
 
     for i, r in enumerate(rows, 1):
-        effective = r["ai_score"] or r["score"] or 0
+        effective = (r["ai_score"] or 0) if r["ai_screened"] else (r["score"] or 0)
         verdict = r["ai_verdict"] or "RECOMMENDED"
         print(f"{i:>2}. [{effective:>3}/100] {r['title']} — {r['company']}")
         print(f"    Location: {r['location']} | Verdict: {verdict} | Status: {r['status']}")
@@ -237,7 +236,7 @@ def cmd_open(limit: int = 5):
         rows = con.execute("""
             SELECT url, title, company FROM jobs
             WHERE status IN ('saved', 'screened', 'reviewing', 'ready_for_review')
-            ORDER BY COALESCE(NULLIF(ai_score, 0), score) DESC
+            ORDER BY CASE WHEN ai_screened = 1 THEN COALESCE(ai_score, 0) ELSE COALESCE(score, 0) END DESC
             LIMIT ?
         """, (limit,)).fetchall()
     for r in rows:
@@ -315,7 +314,7 @@ def main():
     p_open.add_argument("--limit", type=int, default=5)
 
     # inspect-url
-    p_ins = sub.add_parser("inspect-url", help="Inspect a job listing URL with browser agent")
+    p_ins = sub.add_parser("inspect-url", help="Inspect a job listing URL using read-only HTTP")
     p_ins.add_argument("url", type=str)
 
     # daily
