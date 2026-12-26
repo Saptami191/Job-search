@@ -1,12 +1,13 @@
 # Job Scout
 
+[![PyPI](https://img.shields.io/pypi/v/job-scout-saptami191)](https://pypi.org/project/job-scout-saptami191/)
+
 Job Scout is a local, configurable, human-gated job discovery and application
 preparation assistant. It imports jobs from CSV files, filters and ranks them
 against a candidate profile, prepares application drafts, generates reports,
 and tracks application status in SQLite.
 
-> **Alpha release:** the package is currently available on TestPyPI for testing.
-> It has not been published to production PyPI.
+> **Alpha release:** v0.1.0 is available on [PyPI](https://pypi.org/project/job-scout-saptami191/).
 
 > **Human approval gate:** Job Scout never submits applications automatically.
 > Review generated materials and submit applications yourself through the
@@ -28,15 +29,11 @@ flowchart TD
     H --> J["Status tracking<br/>saved, applied, interview, etc."]
 ```
 
-## TestPyPI installation
+## Installation
 
-Install the current TestPyPI release with PowerShell:
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install `
-  --index-url https://test.pypi.org/simple/ `
-  --extra-index-url https://pypi.org/simple/ `
-  job-scout-saptami191==0.1.0
+```bash
+python -m pip install job-scout-saptami191
+job-scout --help
 ```
 
 The distribution name is `job-scout-saptami191`; the Python import package
