@@ -1,3 +1,5 @@
+import ipaddress
+import socket
 import os
 import re
 import json
@@ -69,6 +71,27 @@ Navigate to {url}.
         print(f"[Warning] browser-use inspection failed ({e}), using fallback parser.")
         return None
 
+MAX_RESPONSE_BYTES = 1024 * 1024
+
+
+def validate_public_url(url: str) -> None:
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError("Expected an HTTP(S) URL")
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError("URL credentials are not allowed")
+    if parsed.port not in (None, 80, 443):
+        raise ValueError("Nonstandard ports are not allowed")
+    addresses = socket.getaddrinfo(parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)
+    if not addresses or any(not ipaddress.ip_address(item[4][0]).is_global for item in addresses):
+        raise ValueError("Nonpublic network destination")
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def inspect_with_http_fallback(url: str) -> Dict[str, Any]:
     """
     Fast, reliable HTTP inspection fallback when browser-use or Chrome is not ready.
@@ -80,9 +103,14 @@ def inspect_with_http_fallback(url: str) -> Dict[str, Any]:
     extracted_text = ""
     title_found = ""
     try:
+        validate_public_url(url)
         req = urllib.request.Request(url, headers=headers)
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            html = resp.read().decode("utf-8", errors="ignore")
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+        with opener.open(req, timeout=10) as resp:
+            payload = resp.read(MAX_RESPONSE_BYTES + 1)
+            if len(payload) > MAX_RESPONSE_BYTES:
+                raise ValueError("Response exceeds inspection limit")
+            html = payload.decode("utf-8", errors="replace")
             # Basic tag stripping
             title_match = re.search(r"<title>(.*?)</title>", html, re.IGNORECASE | re.DOTALL)
             if title_match:
@@ -95,7 +123,7 @@ def inspect_with_http_fallback(url: str) -> Dict[str, Any]:
     except Exception as e:
         return {
             "url": url,
-            "error": f"Failed to fetch job page: {e}",
+            "error": f"Failed to fetch job page: {type(e).__name__}",
             "method": "http_fallback"
         }
 
@@ -141,14 +169,9 @@ def inspect_with_http_fallback(url: str) -> Dict[str, Any]:
 async def inspect_job_url(url: str) -> Dict[str, Any]:
     """
     Main entry point for inspecting a job page.
-    Attempts browser-use first, falls back gracefully.
+    Uses bounded HTTP inspection without automatic browser actions.
     """
-    config = load_config()
-    model_name = config.get("llm_model", "gpt-4o")
-    result = await inspect_with_browser_use(url, model_name)
-    if result:
-        return result
-    return inspect_with_http_fallback(url)
+    return await asyncio.to_thread(inspect_with_http_fallback, url)
 
 def run_inspection(url: str) -> Dict[str, Any]:
     return asyncio.run(inspect_job_url(url))
