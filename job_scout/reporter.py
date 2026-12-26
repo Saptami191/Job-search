@@ -28,7 +28,7 @@ def generate_reports(
     with connect() as con:
         rows = [dict(r) for r in con.execute("""
             SELECT * FROM jobs
-            ORDER BY COALESCE(NULLIF(ai_score, 0), score) DESC, posted_date DESC
+            ORDER BY CASE WHEN ai_screened = 1 THEN COALESCE(ai_score, 0) ELSE COALESCE(score, 0) END DESC, posted_date DESC
         """).fetchall()]
 
     shortlist = []
@@ -36,7 +36,7 @@ def generate_reports(
         # Check guardrail filter
         if only_passed_guardrail and row.get("guardrail_passed") == 0:
             continue
-        effective_score = row.get("ai_score") or row.get("score") or 0
+        effective_score = (row.get("ai_score") or 0) if row.get("ai_screened") else (row.get("score") or 0)
         if effective_score < min_score:
             continue
         
@@ -107,7 +107,7 @@ def write_styled_excel(path: Path, jobs: List[Dict[str, Any]]):
     ws.row_dimensions[1].height = 24
 
     for i, j in enumerate(jobs, 1):
-        score = j.get("ai_score") or j.get("score") or 0
+        score = (j.get("ai_score") or 0) if j.get("ai_screened") else (j.get("score") or 0)
         verdict = j.get("ai_verdict") or ("RECOMMENDED" if score >= 35 else "BORDERLINE")
         guardrail = "PASS" if j.get("guardrail_passed", 1) == 1 else "FAIL"
         
@@ -138,7 +138,7 @@ def write_styled_excel(path: Path, jobs: List[Dict[str, Any]]):
             score_cell.fill = score_med_fill
 
         # Style link cell
-        url = j.get("url", "")
+        url = str(j.get("url") or "")
         url_cell = ws.cell(row=current_row, column=10)
         if url.startswith(("https://", "http://")):
             url_cell.hyperlink = url
